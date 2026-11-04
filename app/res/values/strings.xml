@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Awais</string>
+    <string name="welcome_message">Your Android app is installed and running.</string>
+    <string name="tap_button">Tap me</string>
+    <string name="taps_label">Taps: %1$d</string>
+</resources>

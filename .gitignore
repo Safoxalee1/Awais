@@ -1,0 +1,7 @@
+# Intermediate build output
+build/
+
+# Signing key: never commit this
+keystore/
+*.jks
+*.keystore
