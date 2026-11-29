@@ -3,7 +3,8 @@
 
 Pure Python 3.8+ standard library: nothing to pip install, runs on a stock Mac.
 
-    ai                      interactive chat
+    ai --web                ChatGPT-style interface in your browser
+    ai                      interactive chat in the terminal
     ai "why is the sky blue"   one-shot answer
     cat bug.log | ai "what went wrong?"
     ai -f main.py "review this"
@@ -258,6 +259,29 @@ def list_free_models(base_url: str, api_key: str | None) -> list:
 # -------------------------------------------------------------------- chat ---
 
 
+def request_headers(api_key: str) -> dict:
+    return {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "text/event-stream",
+        "User-Agent": USER_AGENT,
+        "X-Title": "ai-tool",
+    }
+
+
+def build_body(model, messages, system=None, temperature=None, max_tokens=None, effort=None) -> dict:
+    """The JSON body for a streaming chat completion (shared by the CLI and the web UI)."""
+    full = ([{"role": "system", "content": system}] if system else []) + list(messages)
+    body = {"model": model, "messages": full, "stream": True, "usage": {"include": True}}
+    if temperature is not None:
+        body["temperature"] = temperature
+    if max_tokens:
+        body["max_tokens"] = max_tokens
+    if effort:
+        body["reasoning"] = {"effort": effort}
+    return body
+
+
 class Chat:
     def __init__(self, api_key, model=DEFAULT_MODEL, system=DEFAULT_SYSTEM,
                  base_url=DEFAULT_BASE_URL, temperature=None, max_tokens=None,
@@ -275,16 +299,8 @@ class Chat:
         self.interrupted = False
 
     def _body(self) -> dict:
-        messages = ([{"role": "system", "content": self.system}] if self.system else []) + self.messages
-        body = {"model": self.model, "messages": messages, "stream": True,
-                "usage": {"include": True}}
-        if self.temperature is not None:
-            body["temperature"] = self.temperature
-        if self.max_tokens:
-            body["max_tokens"] = self.max_tokens
-        if self.effort:
-            body["reasoning"] = {"effort": self.effort}
-        return body
+        return build_body(self.model, self.messages, self.system, self.temperature,
+                          self.max_tokens, self.effort)
 
     def last_answer(self) -> str | None:
         for message in reversed(self.messages):
@@ -301,13 +317,7 @@ class Chat:
         usage = None
         in_reasoning = False
         started = time.time()
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-            "Accept": "text/event-stream",
-            "User-Agent": USER_AGENT,
-            "X-Title": "ai-tool",
-        }
+        headers = request_headers(self.api_key)
 
         def on_retry(err, delay, attempt, total):
             what = "rate limited" if err.status == 429 else "temporary error"
@@ -722,6 +732,7 @@ def build_parser() -> argparse.ArgumentParser:
             '  ai "explain git rebase"         one-shot answer\n'
             '  cat error.log | ai "what broke?"\n'
             '  ai -f app.py "find bugs"        attach a file\n'
+            "  ai --web                        ChatGPT-style interface in your browser\n"
             "  ai --list-free                  see free models\n\n"
             "environment: OPENROUTER_API_KEY, AI_MODEL, AI_SYSTEM"
         ),
@@ -742,6 +753,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-color", action="store_true", help="disable colored output")
     parser.add_argument("--setup", action="store_true", help="save your OpenRouter API key")
     parser.add_argument("--list-free", action="store_true", help="list free models and exit")
+    parser.add_argument("--web", action="store_true",
+                        help="open the ChatGPT-style web interface in your browser")
+    parser.add_argument("--port", type=int, default=8765, help="port for --web (default: 8765)")
+    parser.add_argument("--no-open", action="store_true", help="with --web: don't open a browser tab")
     parser.add_argument("--version", action="version", version=f"ai {__version__}")
     return parser
 
@@ -763,8 +778,18 @@ def main(argv=None) -> int:
     model = args.model or os.environ.get("AI_MODEL") or cfg.get("model") or DEFAULT_MODEL
     api_key = os.environ.get("OPENROUTER_API_KEY") or cfg.get("api_key")
 
+    explicit_system = args.system or os.environ.get("AI_SYSTEM") or cfg.get("system")
+    system = explicit_system or DEFAULT_SYSTEM
+
     if args.list_free:
         return run_list_free(base_url, api_key, model)
+
+    if args.web:  # the web UI can collect the API key itself, so no key check here
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        sys.modules.setdefault("ai", sys.modules[__name__])  # share this module when run as a script
+        import ai_web
+
+        return ai_web.run(base_url, model, explicit_system, port=args.port, open_browser=not args.no_open)
 
     if not api_key:
         if sys.stdin.isatty() and sys.stdout.isatty():
@@ -776,7 +801,6 @@ def main(argv=None) -> int:
             eprint(f"error: no API key. Run `ai --setup` or set OPENROUTER_API_KEY ({KEYS_URL}).")
             return 2
 
-    system = args.system or os.environ.get("AI_SYSTEM") or cfg.get("system") or DEFAULT_SYSTEM
     chat = Chat(api_key, model=model, system=system, base_url=base_url,
                 temperature=args.temperature, max_tokens=args.max_tokens, effort=args.effort,
                 show_thinking=args.think, show_stats=args.stats)

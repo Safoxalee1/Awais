@@ -1,14 +1,12 @@
-# ai: a free AI assistant for your terminal
+# ai: a free ChatGPT-style assistant for your Mac
 
-A small command-line AI tool that talks to [OpenRouter](https://openrouter.ai)'s free models.
-It defaults to **NVIDIA Nemotron 3 Ultra (free)**. One file, no dependencies, and it works on
-the Python that already ships with macOS.
+Chat with OpenRouter's free models (default: **NVIDIA Nemotron 3 Ultra, free**) in a ChatGPT-style
+browser interface, or straight from the terminal. No dependencies to install: it runs on the
+Python that already ships with macOS.
 
 ```
-$ ai "explain git rebase in two sentences"
-$ cat crash.log | ai "what went wrong?"
-$ ai -f server.py "find bugs in this"
-$ ai                      # interactive chat
+$ ai --web                # opens the chat interface in your browser
+$ ai "explain git rebase" # or just ask from the terminal
 ```
 
 ## Set up on your MacBook
@@ -20,35 +18,51 @@ $ ai                      # interactive chat
    cd Awais
    ./install.sh
    ```
-   This links the `ai` command into `~/.local/bin` and offers to add that folder to your `PATH`.
-   If macOS asks to install the Command Line Tools, accept (that's what provides `python3`), then run `./install.sh` again.
-3. **Save your key** (stored in `~/.config/ai-tool/config.json`, readable only by you):
+   This adds the `ai` command (in `~/.local/bin`) and offers to put that folder on your `PATH`.
+   If macOS offers to install the Command Line Tools, accept (that's what provides `python3`) and run `./install.sh` again.
+3. **Start chatting:**
    ```bash
-   ai --setup
+   ai --web
    ```
-   Or skip this and set `export OPENROUTER_API_KEY=sk-or-...` in `~/.zshrc`.
-4. **Chat:** `ai`
+   Your browser opens at <http://127.0.0.1:8765>. On first run the page asks for your API key.
 
-Don't want to install anything? `python3 ai.py` works directly from the folder.
+Prefer clicking? Double-click **`AI Chat.command`** in Finder instead. It needs no install step. (If macOS
+says it can't verify the file, right-click it, choose Open, and confirm once.)
 
-## Interactive mode
+## The web interface
 
-Run `ai` with no arguments. Answers stream in as they're generated. Press **Ctrl-C** to stop one early, and **Ctrl-D** or `/exit` to quit.
+A ChatGPT-style interface that runs locally on your Mac:
 
-| Command | What it does |
-|---|---|
-| `/file PATH [question]` | Attach a text/code file (sent with your next message, or now if you add a question) |
-| `/new` | Start a fresh conversation |
-| `/retry` · `/undo` | Regenerate the last answer · remove the last exchange |
-| `/copy` | Copy the last answer to the clipboard (`pbcopy`) |
-| `/model [id]` | Show or switch the model |
-| `/system [text]` | Show or set the system prompt |
-| `/think` · `/stats` | Toggle showing the model's reasoning · token and timing stats |
-| `/save [path]` · `/load PATH` | Save or restore a conversation (JSON) |
+- Streaming answers with rendered Markdown: headings, lists, tables, links, and code blocks with syntax colors and a **Copy code** button
+- Sidebar with your chat history, grouped by date, with search, rename and delete
+- **Stop** a running answer, **regenerate** it, or **edit** an earlier message and continue from there
+- Model picker with the full list of free OpenRouter models (or paste any model ID)
+- The model's reasoning in a collapsible "Thought for 4s" section
+- Attach text or code files (button or drag and drop), up to 200 KB each
+- Light, dark or system theme; works on a phone-sized window too
+- Settings for custom instructions, temperature and reasoning effort
+- Shortcuts: `Enter` send, `Shift+Enter` new line, `Cmd+Shift+O` new chat, `Esc` stop, `/` focus the message box
 
-Multi-line input: start with `"""` and finish with `"""` on its own line (good for pasting code), or end a line with `\`.
+**Privacy and safety.** The server listens on `127.0.0.1` only, so nothing else on your network can reach
+it, and it rejects requests that don't come from its own page. Your API key stays on the server side and is
+never sent to the browser. Chats are stored in `~/.config/ai-tool/web-state.json` (readable only by you).
 
-## Options
+Options: `ai --web --port 9000` to pick a port, `ai --web --no-open` to skip opening the browser.
+Press `Ctrl-C` in the terminal to stop it.
+
+## In the terminal
+
+```
+$ ai                      # interactive chat
+$ ai "explain git rebase in two sentences"
+$ cat crash.log | ai "what went wrong?"
+$ git diff | ai "write a commit message"
+$ ai -f server.py "find bugs in this"
+```
+
+In the interactive chat, answers stream in as they're written and **Ctrl-C** stops one. Type `/help` for the
+commands (`/file`, `/new`, `/retry`, `/undo`, `/copy`, `/model`, `/system`, `/think`, `/stats`, `/save`,
+`/load`, `/exit`). Start a message with `"""` for multi-line input.
 
 ```
 ai [options] [prompt ...]
@@ -59,12 +73,14 @@ ai [options] [prompt ...]
   -t, --temperature N   --max-tokens N   --effort low|medium|high
   --think               show the model's reasoning
   --stats               show token counts and timing
+  --web  --port N  --no-open
+  --setup               save your API key from the terminal
   --list-free           list every free model on OpenRouter
 ```
 
-Piped input is used as context: `git diff | ai "write a commit message"`.
-
 ## Using a different model
+
+Pick one from the model menu in the web interface, or from the terminal:
 
 ```bash
 ai --list-free                       # see what's available
@@ -72,8 +88,8 @@ ai -m <model-id> "hello"             # try one
 export AI_MODEL=<model-id>           # make it the default (put it in ~/.zshrc)
 ```
 
-The default is `nvidia/nemotron-3-ultra-550b-a55b:free`. If that exact ID is ever renamed or
-retired you'll get a "model not found" error with a pointer to `--list-free`; pick another ID from there.
+The default is `nvidia/nemotron-3-ultra-550b-a55b:free`. If that exact ID is ever renamed or retired you'll
+get a "model not found" message; choose another from the list.
 
 ## Good to know
 
@@ -84,6 +100,7 @@ retired you'll get a "model not found" error with a pointer to `--list-free`; pi
   <https://openrouter.ai/settings/privacy>.
 - If you installed Python from python.org and see a certificate error, run
   `Install Certificates.command` from `/Applications/Python 3.x/`.
+- The API key is read from `OPENROUTER_API_KEY` first, then from the key saved by `ai --setup` or the web settings.
 
 ## Development
 
@@ -91,5 +108,5 @@ retired you'll get a "model not found" error with a pointer to `--list-free`; pi
 python3 -m unittest discover -s tests -v
 ```
 
-The tests run the real CLI (including the interactive chat, via a pseudo-terminal) against a
-local mock of the OpenRouter API, so they need no network or API key.
+The tests run the real CLI and the web server (including the interactive chat via a pseudo-terminal)
+against a local mock of the OpenRouter API, so they need no network or API key.
