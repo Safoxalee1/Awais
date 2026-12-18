@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Frame Preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    background: #1c1f26; color: #e8eaf0; font: 14px/1.4 system-ui, sans-serif;
+  }
+
+  /* ---------- toolbar ---------- */
+  .bar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 10px 14px; background: #12141a; border-bottom: 1px solid #2a2e38;
+  }
+  .bar input, .bar select, .bar button {
+    height: 34px; padding: 0 10px; font: inherit; color: inherit;
+    background: #232733; border: 1px solid #3a3f4b; border-radius: 8px;
+  }
+  .bar input { flex: 1; min-width: 200px; }
+  .bar button { cursor: pointer; }
+  .bar button:hover { background: #2d3342; }
+  .hint { font-size: 12px; color: #8a90a0; margin-left: auto; }
+
+  /* ---------- stage: centers the (scaled) device ---------- */
+  .stage { flex: 1; display: grid; place-items: center; overflow: hidden; padding: 20px; }
+  .sizer { position: relative; }               /* takes the *scaled* size */
+
+  /* ---------- the frame ---------- */
+  .device {
+    position: absolute; top: 0; left: 0; transform-origin: top left;
+    padding: 14px;                              /* bezel thickness */
+    background: #0b0c10;
+    box-shadow: 0 0 0 2px #3b3f4a, 0 30px 80px rgba(0, 0, 0, .6);
+  }
+  .screen { position: relative; overflow: hidden; background: #fff; }
+  iframe  { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+
+  /* decorations (purely visual) */
+  .island, .home { position: absolute; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none; }
+  .island { top: 10px; width: 110px; height: 30px; border-radius: 20px; background: #000; }
+  .home   { bottom: 8px; width: 130px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, .55); }
+  .no-deco .island, .no-deco .home { display: none; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <input id="url" type="text" placeholder="URL to preview, e.g. http://localhost:3000  (empty = demo page)">
+  <select id="device"></select>
+  <button id="rotate" title="Rotate">⟳ Rotate</button>
+  <button id="reload" title="Reload">Reload</button>
+  <span class="hint" id="info"></span>
+</div>
+
+<div class="stage" id="stage">
+  <div class="sizer" id="sizer">
+    <div class="device" id="device-frame">
+      <div class="screen" id="screen">
+        <div class="island"></div>
+        <iframe id="view" title="Preview"></iframe>
+        <div class="home"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// CSS-pixel viewport sizes. The iframe gets EXACTLY this size, so media queries,
+// vw/vh units and `meta viewport` behave as they would on the real device.
+const DEVICES = {
+  "iPhone 15":  { w: 393, h: 852,  frame: 56, screen: 42, deco: true  },
+  "iPhone SE":  { w: 375, h: 667,  frame: 36, screen: 6,  deco: false },
+  "Pixel 8":    { w: 412, h: 915,  frame: 46, screen: 34, deco: false },
+  "iPad mini":  { w: 744, h: 1133, frame: 32, screen: 18, deco: false },
+};
+const BEZEL = 14;
+
+const $ = id => document.getElementById(id);
+const els = { url: $("url"), device: $("device"), frame: $("device-frame"),
+              screen: $("screen"), sizer: $("sizer"), stage: $("stage"),
+              view: $("view"), info: $("info") };
+
+let landscape = false;
+
+// Demo content shown when the URL box is empty (a normal mobile page).
+const DEMO = `<!DOCTYPE html><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body{margin:0;font:16px system-ui;background:#f4f6fb;color:#1b2030}
+  header{padding:56px 20px 20px;background:linear-gradient(135deg,#5b6cff,#8a4dff);color:#fff}
+  h1{margin:0;font-size:24px} main{padding:16px;display:grid;gap:12px}
+  .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  @media (min-width:600px){main{grid-template-columns:1fr 1fr}}
+</style>
+<header><h1>Hello, phone</h1><div id="w"></div></header>
+<main>
+  <div class="card">Card one</div><div class="card">Card two</div>
+  <div class="card">Card three</div><div class="card">Card four</div>
+</main>
+<script>
+  const f=()=>document.getElementById('w').textContent=innerWidth+' × '+innerHeight+' CSS px';
+  f(); addEventListener('resize',f);
+<\/script>`;
+
+function load() {
+  const url = els.url.value.trim();
+  if (url) { els.view.removeAttribute("srcdoc"); els.view.src = url; }
+  else     { els.view.removeAttribute("src");    els.view.srcdoc = DEMO; }
+}
+
+function layout() {
+  const d = DEVICES[els.device.value];
+  const w = landscape ? d.h : d.w;
+  const h = landscape ? d.w : d.h;
+
+  els.screen.style.width  = w + "px";
+  els.screen.style.height = h + "px";
+  els.screen.style.borderRadius = d.screen + "px";
+  els.frame.style.borderRadius  = d.frame + "px";
+  els.frame.classList.toggle("no-deco", !d.deco || landscape);
+
+  // Scale the whole device down so it always fits the window.
+  const totalW = w + BEZEL * 2, totalH = h + BEZEL * 2;
+  const availW = els.stage.clientWidth  - 40;
+  const availH = els.stage.clientHeight - 40;
+  const scale  = Math.min(1, availW / totalW, availH / totalH);
+
+  els.sizer.style.width  = totalW * scale + "px";
+  els.sizer.style.height = totalH * scale + "px";
+  els.frame.style.transform = `scale(${scale})`;
+  els.info.textContent = `${w} × ${h} CSS px · ${Math.round(scale * 100)}%`;
+}
+
+for (const name of Object.keys(DEVICES)) els.device.add(new Option(name, name));
+els.url.addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+els.device.addEventListener("change", layout);
+$("rotate").addEventListener("click", () => { landscape = !landscape; layout(); });
+$("reload").addEventListener("click", load);
+addEventListener("resize", layout);
+
+els.url.value = new URLSearchParams(location.search).get("url") || "";
+layout();
+load();
+</script>
+</body>
+</html>
