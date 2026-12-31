@@ -22,7 +22,7 @@ public class Relay
             if (!_seen.Add(message.Id) || !_started) continue;
 
             var reply = _handler.Handle(message);
-            if (reply is not null) _chat.Send(reply);
+            if (reply is not null) _chat.Reply(message, reply);
         }
         _started = true;
     }

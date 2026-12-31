@@ -11,13 +11,21 @@ powershell -ExecutionPolicy Bypass -File .\probe-ente-auth.ps1
 Digits are masked in the output. Add `-ShowCodes` to see the real codes.
 The output contains account email addresses, so remove them before sharing it publicly.
 
-## Step 2: relay logic
+## Step 2: get a code from Ente Auth
 
-A member of the WhatsApp group sends `otp <email or name before @>`. The app replies only if the
-sender's saved contact name is on the authorized list. It ignores messages that were already in
-the chat when it started.
+Run `OtpRelay.exe`, type a full email address, and it searches Ente Auth, clicks the card and
+copies a ready reply to the clipboard. Keep Ente Auth unlocked, with its search closed.
 
-`src/OtpRelay.Core` holds this logic. It is not yet connected to Ente Auth or WhatsApp.
+Build it:
+
+```bash
+dotnet publish src/OtpRelay.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
+```
+
+## Step 3: WhatsApp (not connected yet)
+
+A group message `@Article Valley Zoho <email>` from an authorized saved name gets a reply.
+The logic is in `src/OtpRelay.Core`; reading and sending in WhatsApp is still to do.
 
 ```powershell
 dotnet test tests/OtpRelay.Tests

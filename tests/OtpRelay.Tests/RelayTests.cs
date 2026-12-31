@@ -3,15 +3,12 @@ using Xunit;
 
 public class RelayTests
 {
+    private const string Request = "@Article Valley\nZoho\nAbigail.ford@thesignage-inc.com";
+
     private class FakeCodes : ICodeSource
     {
-        public int SecondsLeft = 20;
-        private readonly string[] _accounts = { "leo@example.com", "leonard@example.com", "mia@example.com" };
-
-        public IReadOnlyList<string> FindAccounts(string text) =>
-            _accounts.Where(a => a.Contains(text, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        public OtpCode? GetCode(string account) => new(account, "111222", SecondsLeft, "333444");
+        public OtpCode? Result = new("111222", 20, "333444");
+        public OtpCode? GetCode(OtpRequest request) => Result;
     }
 
     private class FakeChat : IChat
@@ -19,50 +16,49 @@ public class RelayTests
         public List<ChatMessage> Messages = new();
         public List<string> Sent = new();
         public IReadOnlyList<ChatMessage> ReadMessages() => Messages.ToList();
-        public void Send(string text) => Sent.Add(text);
+        public void Reply(ChatMessage to, string text) => Sent.Add(text);
     }
 
-    private static string? Ask(string sender, string text, FakeCodes? codes = null) =>
-        new RequestHandler(codes ?? new FakeCodes(), new[] { "Ali Khan" })
-            .Handle(new ChatMessage("1", sender, text));
+    private static RequestHandler Handler(FakeCodes? codes = null) =>
+        new(codes ?? new FakeCodes(), "Article Valley", new[] { "Awais" });
+
+    [Theory]
+    [InlineData(Request)]
+    [InlineData("@\u2068Article Valley\u2069 Zoho abigail.ford@thesignage-inc.com")]
+    public void Authorized_request_gets_current_and_next_code(string text) =>
+        Assert.Equal(
+            "now code 111222 next is 333444",
+            Handler().Handle(new("1", "Awais", text)));
 
     [Theory]
     [InlineData("Someone Else")]
-    [InlineData("~ Ali Khan")]
-    [InlineData("Ali")]
+    [InlineData("~ Awais")]
+    [InlineData("Awais Khan")]
     public void Unauthorized_senders_get_nothing(string sender) =>
-        Assert.Null(Ask(sender, "otp mia"));
+        Assert.Null(Handler().Handle(new("1", sender, Request)));
 
     [Theory]
-    [InlineData("hello")]
-    [InlineData("please send otp mia")]
-    [InlineData("mia@example.com\nCode: 111222 (valid 20s)")]
-    public void Other_messages_are_ignored(string text) => Assert.Null(Ask("Ali Khan", text));
+    [InlineData("Zoho abigail.ford@thesignage-inc.com")]
+    [InlineData("@Article Valleys Zoho abigail.ford@thesignage-inc.com")]
+    [InlineData("@Article Valley Zoho abigail")]
+    [InlineData("@Article Valley please send Zoho abigail.ford@thesignage-inc.com")]
+    public void Other_messages_are_ignored(string text) =>
+        Assert.Null(Handler().Handle(new("1", "Awais", text)));
 
     [Fact]
-    public void Full_local_part_wins_over_partial_match() =>
-        Assert.Equal("leo@example.com\nCode: 111222 (valid 20s)", Ask("ali khan", "OTP leo"));
-
-    [Fact]
-    public void Ambiguous_request_gets_no_code()
-    {
-        var reply = Ask("Ali Khan", "otp example")!;
-        Assert.DoesNotContain("111222", reply);
-    }
-
-    [Fact]
-    public void Next_code_is_added_when_the_current_one_is_about_to_expire() =>
-        Assert.EndsWith("Next: 333444", Ask("Ali Khan", "otp mia", new FakeCodes { SecondsLeft = 4 }));
+    public void Unreadable_code_is_reported() =>
+        Assert.StartsWith("Could not get",
+            Handler(new FakeCodes { Result = null }).Handle(new("1", "Awais", Request)));
 
     [Fact]
     public void Each_new_message_is_answered_once_and_old_ones_never()
     {
         var chat = new FakeChat();
-        chat.Messages.Add(new("old", "Ali Khan", "otp mia"));
-        var relay = new Relay(chat, new RequestHandler(new FakeCodes(), new[] { "Ali Khan" }));
+        chat.Messages.Add(new("old", "Awais", Request));
+        var relay = new Relay(chat, Handler());
 
         relay.Poll();
-        chat.Messages.Add(new("new", "Ali Khan", "otp mia"));
+        chat.Messages.Add(new("new", "Awais", Request));
         relay.Poll();
         relay.Poll();
 
