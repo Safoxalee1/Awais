@@ -18,6 +18,9 @@ public class EnteAuthCodeSource : ICodeSource
     private const int SearchFromRight = 24, SearchY = 28;
     private const int CardX = 195, CardY = 100;
 
+    // Kept alive so that Ente Auth keeps its accessibility text switched on.
+    private static readonly UIA3Automation Automation = new();
+
     public OtpCode? GetCode(OtpRequest request)
     {
         var window = Process.GetProcesses()
@@ -72,10 +75,15 @@ public class EnteAuthCodeSource : ICodeSource
     /// </summary>
     private static OtpCode? Check(IntPtr window, OtpRequest request, string code, int secondsLeft)
     {
-        using var automation = new UIA3Automation();
-        var text = string.Join("\n", automation.FromHandle(window)
-            .FindAllDescendants()
-            .Select(e => e.Properties.Name.ValueOrDefault ?? ""));
+        // Ente Auth builds its accessibility text only after being asked, so ask again.
+        var text = "";
+        for (var attempt = 0; attempt < 4 && !text.Contains('@'); attempt++)
+        {
+            if (attempt > 0) Thread.Sleep(500);
+            text = string.Join("\n", Automation.FromHandle(window)
+                .FindAllDescendants()
+                .Select(e => e.Properties.Name.ValueOrDefault ?? ""));
+        }
 
         var emails = Regex.Matches(text, @"[\w.+-]+@[\w-]+(\.[\w-]+)+")
             .Select(m => m.Value.ToLowerInvariant()).Distinct().ToList();

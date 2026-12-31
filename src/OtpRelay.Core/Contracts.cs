@@ -15,7 +15,7 @@ public interface ICodeSource
 
 public interface IChat
 {
-    /// <summary>Messages currently visible in the group, oldest first.</summary>
+    /// <summary>Messages from others now loaded in the group, oldest first. Empty if the group is not open.</summary>
     IReadOnlyList<ChatMessage> ReadMessages();
     /// <summary>Sends the text as a quoted reply to the message.</summary>
     void Reply(ChatMessage to, string text);

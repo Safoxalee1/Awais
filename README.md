@@ -22,10 +22,19 @@ Build it:
 dotnet publish src/OtpRelay.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
 ```
 
-## Step 3: WhatsApp (not connected yet)
+## Step 3: answer the WhatsApp group automatically
 
-A group message `@Article Valley Zoho <email>` from an authorized saved name gets a reply.
-The logic is in `src/OtpRelay.Core`; reading and sending in WhatsApp is still to do.
+Run `OtpRelay.exe`. On the first run it asks for the authorized names and for permission to turn on
+WhatsApp's local debugging port, which is how it reads and replies. While the port is on, other
+programs on the PC can read WhatsApp too.
+
+It checks the open "Awais OTP helper" chat every 5 seconds and answers
+`@Article Valley Zoho <email>` with a quoted reply. Old messages and quoted replies are ignored.
+
+To turn the port off again, delete the user environment variable
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and restart WhatsApp.
+
+The older probes can show what Windows sees if something does not work:
 
 ```powershell
 dotnet test tests/OtpRelay.Tests
