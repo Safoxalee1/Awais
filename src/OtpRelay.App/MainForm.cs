@@ -98,7 +98,6 @@ internal sealed class MainForm : Form
         if (!AllowPort()) return;
         try { settings.Save(); }
         catch (Exception e) { Log("Settings were not saved: " + e.Message); }
-        WebViewSetting.Apply(Worker.Argument, Log);
 
         _running = new CancellationTokenSource();
         var stop = _running.Token;
@@ -117,17 +116,16 @@ internal sealed class MainForm : Form
 
     private bool AllowPort()
     {
-        if (Environment.GetEnvironmentVariable(Worker.Variable, EnvironmentVariableTarget.User) == Worker.Argument)
-            return true;
+        if (WebViewSetting.IsOn) return true;
 
         var answer = MessageBox.Show(this,
             "To read WhatsApp, its debugging port must be on. While it is on, other programs on this PC " +
-            "can read WhatsApp too.\n\nTurn it on?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-        if (answer != DialogResult.Yes) return false;
+            "can read WhatsApp too.\n\nTurn it on for WhatsApp only? Windows will ask for administrator approval.",
+            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (answer != DialogResult.Yes || !WebViewSetting.TurnOn(Log)) return false;
 
-        Environment.SetEnvironmentVariable(Worker.Variable, Worker.Argument, EnvironmentVariableTarget.User);
-        Log("Now quit WhatsApp completely (also from the tray) and open it again.");
-        return true;
+        Log("Setting saved. Restart the PC once, then open WhatsApp and press Start again.");
+        return false;
     }
 
     private void Log(string message)

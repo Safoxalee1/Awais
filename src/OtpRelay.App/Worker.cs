@@ -6,7 +6,6 @@ namespace OtpRelay.App;
 internal static class Worker
 {
     public const int Port = 9223;
-    public const string Variable = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
     public static readonly string Argument = $"--remote-debugging-port={Port}";
 
     public static void Run(Settings settings, Action<string> log, CancellationToken stop)

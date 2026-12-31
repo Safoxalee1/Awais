@@ -1,35 +1,51 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Win32;
 
 namespace OtpRelay.App;
 
 /// <summary>
-/// The environment variable does not reach every packaged app, so the same argument is also
-/// set through WebView2's registry override, for WhatsApp only.
+/// Turns on the debugging port for WhatsApp only, through WebView2's per-program registry override.
+/// Writing it needs administrator approval once.
 /// </summary>
 internal static class WebViewSetting
 {
-    public static void Apply(string argument, Action<string> log)
+    private const string Key = @"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments";
+    private const string Program = "WhatsApp.Root.exe";
+    // Earlier builds set this for every WebView2 program, so other apps could take the port.
+    private const string OldVariable = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+
+    public static bool IsOn
     {
-        var running = Process.GetProcesses()
-            .Where(p => p.ProcessName.Contains("WhatsApp", StringComparison.OrdinalIgnoreCase))
-            .Select(p => p.ProcessName + ".exe")
-            .Distinct()
-            .ToList();
-        log(running.Count == 0
-            ? "WhatsApp is not running."
-            : $"WhatsApp processes running: {string.Join(", ", running)}");
+        get
+        {
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var key = root.OpenSubKey(Key);
+            return key?.GetValue(Program) as string == Worker.Argument && !HasOldVariable;
+        }
+    }
+
+    private static bool HasOldVariable =>
+        Environment.GetEnvironmentVariable(OldVariable, EnvironmentVariableTarget.User) == Worker.Argument;
+
+    public static bool TurnOn(Action<string> log)
+    {
+        if (HasOldVariable)
+            Environment.SetEnvironmentVariable(OldVariable, null, EnvironmentVariableTarget.User);
 
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey(
-                @"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments");
-            foreach (var name in running.Append("WhatsApp.exe").Append("WhatsApp.Root.exe").Distinct())
-                key.SetValue(name, argument);
+            using var reg = Process.Start(new ProcessStartInfo("reg.exe",
+                $"add \"HKLM\\{Key}\" /v {Program} /t REG_SZ /d \"{Worker.Argument}\" /f /reg:64")
+                { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })!;
+            reg.WaitForExit();
+            if (reg.ExitCode == 0) return true;
+            log("Windows could not save the setting.");
         }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Win32Exception)
         {
-            log("Could not write the registry setting. Run this program once as administrator.");
+            log("Administrator approval was not given.");
         }
+        return false;
     }
 }
