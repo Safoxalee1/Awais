@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace OtpRelay.Core;
 
@@ -26,6 +27,8 @@ public class WhatsAppChat : IChat
         })
         """;
 
+    public Action<string>? Log { get; init; }
+
     public bool GroupIsOpen => (bool)_page.Evaluate(
         $"[...document.querySelectorAll('#main header span')].some(e => e.textContent === {Js(_group)})")!;
 
@@ -38,26 +41,13 @@ public class WhatsAppChat : IChat
     {
         if (!GroupIsOpen) throw new InvalidOperationException("The group is no longer open.");
 
-        // Right-click a corner of the message, away from links and mentions.
-        Click("right", $$"""
-            (() => {
-              const row = [...document.querySelectorAll('#main [data-id]')].find(r => r.dataset.id === {{Js(to.Id)}});
-              const el = row && row.querySelector('[data-pre-plain-text]');
-              if (!el) return null;
-              el.scrollIntoView({ block: 'center' });
-              const box = el.getBoundingClientRect();
-              return [box.right - 3, box.top + 3];
-            })()
-            """);
-        Click("left", """
-            (() => {
-              const item = [...document.querySelectorAll('li, [role="button"], [role="menuitem"]')]
-                .find(e => e.textContent.trim() === 'Reply' && e.getBoundingClientRect().width > 0);
-              if (!item) return null;
-              const box = item.getBoundingClientRect();
-              return [box.left + box.width / 2, box.top + box.height / 2];
-            })()
-            """);
+        if (!Quote(to))
+        {
+            // A code without a quote is better than no code; name the account instead.
+            var account = Regex.Match(to.Text, @"[\w.+-]+@[\w-]+(\.[\w-]+)+").Value;
+            if (account.Length > 0) text = $"{account} {text}";
+            Log?.Invoke("Could not open the Reply menu, so the answer is sent without a quote.");
+        }
 
         // Anything already typed in the box is replaced.
         var ready = (bool)_page.Evaluate("""
@@ -82,7 +72,35 @@ public class WhatsAppChat : IChat
             });
     }
 
-    private void Click(string button, string findPoint)
+    /// <summary>Right-clicks the message and chooses Reply.</summary>
+    private bool Quote(ChatMessage to)
+    {
+        // Right-click a corner of the message, away from links and mentions.
+        var clicked = Click("right", $$"""
+            (() => {
+              const row = [...document.querySelectorAll('#main [data-id]')].find(r => r.dataset.id === {{Js(to.Id)}});
+              const el = row && row.querySelector('[data-pre-plain-text]');
+              if (!el) return null;
+              el.scrollIntoView({ block: 'center' });
+              const box = el.getBoundingClientRect();
+              return [box.right - 3, box.top + 3];
+            })()
+            """);
+
+        // Icons carry hidden text, so look for the visible label itself, outside the messages.
+        return clicked && Click("left", """
+            (() => {
+              const label = [...document.querySelectorAll('body *')].reverse().find(e =>
+                !(e instanceof SVGElement) && !e.closest('[data-id]') &&
+                e.innerText?.trim() === 'Reply' && e.getBoundingClientRect().width > 0);
+              if (!label) return null;
+              const box = label.getBoundingClientRect();
+              return [box.left + box.width / 2, box.top + box.height / 2];
+            })()
+            """);
+    }
+
+    private bool Click(string button, string findPoint)
     {
         JsonNode? point = null;
         for (var attempt = 0; attempt < 10 && point is null; attempt++)
@@ -90,14 +108,15 @@ public class WhatsAppChat : IChat
             Thread.Sleep(200);
             point = _page.Evaluate(findPoint);
         }
-        if (point is null) throw new InvalidOperationException("Could not find the message or its Reply menu.");
+        if (point is null) return false;
 
-        foreach (var type in new[] { "mousePressed", "mouseReleased" })
+        foreach (var type in new[] { "mouseMoved", "mousePressed", "mouseReleased" })
             _page.Call("Input.dispatchMouseEvent", new JsonObject
             {
-                ["type"] = type, ["button"] = button, ["clickCount"] = 1,
+                ["type"] = type, ["button"] = type == "mouseMoved" ? "none" : button, ["clickCount"] = 1,
                 ["x"] = (double)point[0]!, ["y"] = (double)point[1]!
             });
+        return true;
     }
 
     private static string Js(string value) => JsonSerializer.Serialize(value);

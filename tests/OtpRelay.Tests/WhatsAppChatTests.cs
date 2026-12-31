@@ -20,7 +20,7 @@ public class WhatsAppChatTests
           window.sent = [];
           document.addEventListener('contextmenu', e => {
             e.preventDefault();
-            const li = document.createElement('li'); li.textContent = 'Reply';
+            const li = document.createElement('li'); li.innerHTML = '<svg width="16" height="16"><title>ic-reply</title></svg><span>Reply</span>';
             li.onclick = () => { window.quoting = true; li.remove(); };
             document.body.appendChild(li);
           });

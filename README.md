@@ -23,7 +23,7 @@ dotnet publish src/OtpRelay.App -c Release -r win-x64 --self-contained -p:Publis
 
 ## Step 3: answer the WhatsApp group automatically
 
-Run `OtpHelper-v0.2.exe`, fill in the names that may ask for codes and press **Start**. The first
+Run `OtpHelper-v0.3.exe`, fill in the names that may ask for codes and press **Start**. The first
 time, it asks for permission to turn on WhatsApp's local debugging port, which is how it reads and
 replies. While the port is on, other programs on the PC can read WhatsApp too. Settings are saved in
 `settings.json` next to the program.

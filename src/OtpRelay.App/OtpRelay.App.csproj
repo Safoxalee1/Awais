@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <!-- Raise this for every build that is handed out: 0.1, 0.2, ... -->
-    <Version>0.2</Version>
+    <Version>0.3</Version>
     <TargetFramework>net8.0-windows</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>OtpHelper-v$(Version)</AssemblyName>

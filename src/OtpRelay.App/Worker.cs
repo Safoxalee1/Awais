@@ -28,7 +28,7 @@ internal static class Worker
                     page?.Dispose();
                     page = DevTools.Connect(Port, "whatsapp");
                     // A new relay ignores everything already in the chat.
-                    chat = new WhatsAppChat(page, settings.Group);
+                    chat = new WhatsAppChat(page, settings.Group) { Log = log };
                     relay = new Relay(chat, handler);
                 }
                 relay!.Poll();
