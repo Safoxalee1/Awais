@@ -5,6 +5,9 @@ public record ChatMessage(string Id, string Sender, string Text);
 
 public record OtpRequest(string Platform, string Email);
 
+/// <summary>"allow Name [email] [24h]" or "remove Name".</summary>
+public record AccessCommand(bool Allow, string Name, TimeSpan Time, string? Email = null);
+
 public record OtpCode(string Code, int SecondsLeft, string? NextCode);
 
 public interface ICodeSource

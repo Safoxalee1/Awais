@@ -4,5 +4,6 @@ obj/
 *ente*export*.txt
 authorized.txt
 settings.json
+grants.json
 whatsapp-tree.txt
 out/

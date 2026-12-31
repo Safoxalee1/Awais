@@ -8,10 +8,10 @@ internal static class Worker
     public const int Port = 9223;
     public static readonly string Argument = $"--remote-debugging-port={Port}";
 
-    public static void Run(Settings settings, Action<string> log, CancellationToken stop)
+    public static void Run(Settings settings, Grants grants, Action<string> log, CancellationToken stop)
     {
         var codes = new LoggingSource(new EnteAuthCodeSource(), log);
-        var handler = new RequestHandler(codes, settings.BotName, settings.Authorized, settings.Replies);
+        var handler = new RequestHandler(codes, settings.BotName, settings.People, settings.Replies, grants);
         var wait = TimeSpan.FromSeconds(settings.Seconds);
 
         DevTools? page = null;

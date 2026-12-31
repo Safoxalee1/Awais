@@ -31,12 +31,8 @@ public class Relay
             // Marked as seen before replying, so a failed send never repeats a code.
             if (!_seen.Add(messages[i].Id) || !answer || i < lastKnown) continue;
 
-            var request = _handler.Match(messages[i]);
-            if (request is null) continue;
-
-            var first = _handler.FirstReply(messages[i], request);
-            if (first is not null) _chat.Reply(messages[i], first);
-            _chat.Reply(messages[i], _handler.Answer(messages[i], request));
+            var message = messages[i];
+            _handler.Handle(message, text => _chat.Reply(message, text));
         }
         _started = true;
     }
