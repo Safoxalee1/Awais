@@ -31,16 +31,13 @@ public class Relay
             // Marked as seen before replying, so a failed send never repeats a code.
             if (!_seen.Add(messages[i].Id) || !answer || i < lastKnown) continue;
 
-            var reply = _handler.Handle(messages[i]);
-            if (reply is not null) _chat.Reply(messages[i], reply);
+            var request = _handler.Match(messages[i]);
+            if (request is null) continue;
+
+            var first = _handler.FirstReply(messages[i], request);
+            if (first is not null) _chat.Reply(messages[i], first);
+            _chat.Reply(messages[i], _handler.Answer(messages[i], request));
         }
         _started = true;
-    }
-
-    public async Task RunAsync(TimeSpan interval, CancellationToken stop)
-    {
-        using var timer = new PeriodicTimer(interval);
-        do Poll();
-        while (await timer.WaitForNextTickAsync(stop));
     }
 }

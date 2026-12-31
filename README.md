@@ -13,8 +13,7 @@ The output contains account email addresses, so remove them before sharing it pu
 
 ## Step 2: get a code from Ente Auth
 
-Run `OtpRelay.exe`, type a full email address, and it searches Ente Auth, clicks the card and
-copies a ready reply to the clipboard. Keep Ente Auth unlocked, with its search closed.
+The app searches Ente Auth for the email, clicks the card and reads the copied code. Keep Ente Auth unlocked, with its search closed.
 
 Build it:
 
@@ -24,11 +23,12 @@ dotnet publish src/OtpRelay.App -c Release -r win-x64 --self-contained -p:Publis
 
 ## Step 3: answer the WhatsApp group automatically
 
-Run `OtpRelay.exe`. On the first run it asks for the authorized names and for permission to turn on
-WhatsApp's local debugging port, which is how it reads and replies. While the port is on, other
-programs on the PC can read WhatsApp too.
+Run `OtpHelper-v0.1.exe`, fill in the names that may ask for codes and press **Start**. The first
+time, it asks for permission to turn on WhatsApp's local debugging port, which is how it reads and
+replies. While the port is on, other programs on the PC can read WhatsApp too. Settings are saved in
+`settings.json` next to the program.
 
-It checks the open "Awais OTP helper" chat every 5 seconds and answers
+It checks the open "Awais OTP helper" chat every 5 seconds (adjustable) and answers
 `@Article Valley Zoho <email>` with a quoted reply. Old messages and quoted replies are ignored.
 
 To turn the port off again, delete the user environment variable

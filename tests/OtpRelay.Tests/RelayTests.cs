@@ -19,8 +19,11 @@ public class RelayTests
         public void Reply(ChatMessage to, string text) => Sent.Add(text);
     }
 
-    private static RequestHandler Handler(FakeCodes? codes = null) =>
-        new(codes ?? new FakeCodes(), "Article Valley", new[] { "Awais" });
+    private static RequestHandler Handler(FakeCodes? codes = null, Replies? replies = null) =>
+        new(codes ?? new FakeCodes(), "Article Valley", new[] { "Awais" }, replies);
+
+    private static string? Send(RequestHandler handler, ChatMessage message) =>
+        handler.Match(message) is { } request ? handler.Answer(message, request) : null;
 
     [Theory]
     [InlineData(Request)]
@@ -28,14 +31,14 @@ public class RelayTests
     public void Authorized_request_gets_current_and_next_code(string text) =>
         Assert.Equal(
             "now code 111222 next is 333444",
-            Handler().Handle(new("1", "Awais", text)));
+            Send(Handler(), new("1", "Awais", text)));
 
     [Theory]
     [InlineData("Someone Else")]
     [InlineData("~ Awais")]
     [InlineData("Awais Khan")]
     public void Unauthorized_senders_get_nothing(string sender) =>
-        Assert.Null(Handler().Handle(new("1", sender, Request)));
+        Assert.Null(Send(Handler(), new("1", sender, Request)));
 
     [Theory]
     [InlineData("Zoho abigail.ford@thesignage-inc.com")]
@@ -43,12 +46,12 @@ public class RelayTests
     [InlineData("@Article Valley Zoho abigail")]
     [InlineData("@Article Valley please send Zoho abigail.ford@thesignage-inc.com")]
     public void Other_messages_are_ignored(string text) =>
-        Assert.Null(Handler().Handle(new("1", "Awais", text)));
+        Assert.Null(Send(Handler(), new("1", "Awais", text)));
 
     [Fact]
     public void Unreadable_code_is_reported() =>
         Assert.StartsWith("Could not get",
-            Handler(new FakeCodes { Result = null }).Handle(new("1", "Awais", Request)));
+            Send(Handler(new FakeCodes { Result = null }), new("1", "Awais", Request)));
 
     [Fact]
     public void Each_new_message_is_answered_once_and_old_ones_never()
@@ -63,5 +66,20 @@ public class RelayTests
         relay.Poll();
 
         Assert.Single(chat.Sent);
+    }
+
+    [Fact]
+    public void Custom_replies_and_the_first_reply_are_used()
+    {
+        var chat = new FakeChat();
+        chat.Messages.Add(new("old", "Awais", "hello"));
+        var replies = new Replies { First = "Hi {sender}, checking", Code = "{email}: {code} / {next}" };
+        var relay = new Relay(chat, Handler(replies: replies));
+
+        relay.Poll();
+        chat.Messages.Add(new("new", "Awais", Request));
+        relay.Poll();
+
+        Assert.Equal(new[] { "Hi Awais, checking", "abigail.ford@thesignage-inc.com: 111222 / 333444" }, chat.Sent);
     }
 }

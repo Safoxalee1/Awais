@@ -3,5 +3,6 @@ obj/
 # Never commit exported authenticator secrets or the local list of people
 *ente*export*.txt
 authorized.txt
+settings.json
 whatsapp-tree.txt
 out/

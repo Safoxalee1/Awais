@@ -9,14 +9,14 @@ namespace OtpRelay.App;
 /// </summary>
 internal static class WebViewSetting
 {
-    public static void Apply(string argument)
+    public static void Apply(string argument, Action<string> log)
     {
         var running = Process.GetProcesses()
             .Where(p => p.ProcessName.Contains("WhatsApp", StringComparison.OrdinalIgnoreCase))
             .Select(p => p.ProcessName + ".exe")
             .Distinct()
             .ToList();
-        Console.WriteLine(running.Count == 0
+        log(running.Count == 0
             ? "WhatsApp is not running."
             : $"WhatsApp processes running: {string.Join(", ", running)}");
 
@@ -29,7 +29,7 @@ internal static class WebViewSetting
         }
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException)
         {
-            Console.WriteLine("Could not write the registry setting. Run this program once as administrator.");
+            log("Could not write the registry setting. Run this program once as administrator.");
         }
     }
 }

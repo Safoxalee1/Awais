@@ -28,7 +28,10 @@ public class EnteAuthCodeSource : ICodeSource
             ?? throw new InvalidOperationException("Ente Auth is not open.");
 
         if (Win32.IsIconic(window)) Win32.ShowWindow(window, 9);
+        // Windows only lets a background program switch windows right after a key press.
+        Keyboard.Press(VirtualKeyShort.ALT);
         Win32.SetForegroundWindow(window);
+        Keyboard.Release(VirtualKeyShort.ALT);
         Thread.Sleep(400);
         // Never type or click into another program.
         if (Win32.GetForegroundWindow() != window)
