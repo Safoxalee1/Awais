@@ -1,0 +1,6 @@
+bin/
+obj/
+# Never commit exported authenticator secrets or the local list of people
+*ente*export*.txt
+authorized.txt
+whatsapp-tree.txt
