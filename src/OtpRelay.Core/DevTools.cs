@@ -15,9 +15,11 @@ public sealed class DevTools : IDisposable
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
         var list = JsonNode.Parse(http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult())!.AsArray();
-        var page = list.FirstOrDefault(p =>
-                (string?)p!["type"] == "page" && ((string)p["url"]!).Contains(urlPart))
-            ?? throw new InvalidOperationException($"No page containing '{urlPart}' on port {port}.");
+        var pages = list.Where(p => (string?)p!["type"] == "page").ToList();
+        var page = pages.FirstOrDefault(p =>
+                ((string)p!["url"]!).Contains(urlPart, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException(
+                $"Port {port} is open, but no '{urlPart}' page. Pages: {string.Join(", ", pages.Select(p => (string?)p!["url"]))}");
 
         var client = new DevTools();
         client._socket.ConnectAsync(new Uri((string)page["webSocketDebuggerUrl"]!), Timeout()).GetAwaiter().GetResult();

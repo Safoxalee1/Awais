@@ -32,7 +32,8 @@ It checks the open "Awais OTP helper" chat every 5 seconds and answers
 `@Article Valley Zoho <email>` with a quoted reply. Old messages and quoted replies are ignored.
 
 To turn the port off again, delete the user environment variable
-`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and restart WhatsApp.
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and any WhatsApp values under
+`HKCU\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`, then restart WhatsApp.
 
 The older probes can show what Windows sees if something does not work:
 

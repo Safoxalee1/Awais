@@ -22,8 +22,8 @@ Console.WriteLine($"Authorized: {string.Join(", ", names)}   (edit {namesFile} t
 DevTools page;
 while (true)
 {
-    try { page = DevTools.Connect(Port, "web.whatsapp.com"); break; }
-    catch (Exception)
+    try { page = DevTools.Connect(Port, "whatsapp"); break; }
+    catch (Exception e)
     {
         if (Environment.GetEnvironmentVariable(Variable, EnvironmentVariableTarget.User) != $"--remote-debugging-port={Port}")
         {
@@ -32,7 +32,10 @@ while (true)
             if (Console.ReadLine()?.Trim().ToLowerInvariant() != "y") return;
             Environment.SetEnvironmentVariable(Variable, $"--remote-debugging-port={Port}", EnvironmentVariableTarget.User);
         }
+        Console.WriteLine($"\nNot connected: {(e is HttpRequestException or TaskCanceledException ? $"nothing is answering on port {Port}." : e.Message)}");
+        WebViewSetting.Apply($"--remote-debugging-port={Port}");
         Console.WriteLine("Quit WhatsApp completely (also from the tray), open it again, then press Enter.");
+        Console.WriteLine("If this message repeats, restart the PC and run this program again.");
         Console.ReadLine();
     }
 }
@@ -61,7 +64,7 @@ while (true)
     Thread.Sleep(5000);
     if (!page.IsOpen)
     {
-        try { page = DevTools.Connect(Port, "web.whatsapp.com"); }
+        try { page = DevTools.Connect(Port, "whatsapp"); }
         catch (Exception) { continue; }
         Console.WriteLine("WhatsApp was restarted. Start this program again.");
         Console.ReadLine();
